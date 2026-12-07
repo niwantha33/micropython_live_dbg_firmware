@@ -6,7 +6,7 @@ board: ESP32_GENERIC_S3
 transport: serial-jtag-repl-plus-native-usb-debugger
 usb_layout: SERIAL_JTAG=REPL_UPLOAD,NATIVE_CDC=DEBUGGER
 studio_trace_pump_commit: a62aa231ee15bec41de0a8f9a7bdc89bbbaae975
-built_at: 2026-11-30T16:28:36Z
-sha256: 67f07e66a2bfd8f01e8e328457c4b5a22c3671db0118222ab2bc4befc97cbcee
+built_at: 2026-12-07T16:35:42Z
+sha256: f93c5fff805dafecdada7f2d7005d508fd56191c24aeccb25eaa313fb7bf4d5a
 debug_api: set_bp,clear_bp,step,step_in,step_out,locals,call_stack
 rta_api: dbg.rta_on,dbg.rta_off

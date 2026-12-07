@@ -4,36 +4,36 @@
     "pico": {
       "path": "TestBuilds/Pico/firmware_pico.uf2",
       "source_commit": "adc4d24777bca21817cf95d092511090ca76ff36",
-      "built_at": "2026-11-30T16:26:42Z",
-      "sha256": "0193e2f814c34ba0f2f1c755fd53c803bde00e39943fdf4bef5b2574f7ee8816",
+      "built_at": "2026-12-07T16:33:12Z",
+      "sha256": "8cd334c72d47a1a8182ddc5f48bb414ed32ddc17b3962bbad11fd5f1ecedd2d3",
       "hardware_validated": false
     },
     "picow": {
       "path": "TestBuilds/Picow/firmware_pico_w.uf2",
       "source_commit": "adc4d24777bca21817cf95d092511090ca76ff36",
-      "built_at": "2026-11-30T16:26:02Z",
-      "sha256": "473ace832b16517b526c2444ecc5a17f7848ad07f0e8761719575ebf376c0b6b",
+      "built_at": "2026-12-07T16:53:17Z",
+      "sha256": "477e122cbf0786b9aad2a2299f609ebf9f21bf87985335d2af69ff1c139e4b25",
       "hardware_validated": false
     },
     "pico2": {
       "path": "TestBuilds/Pico2/firmware_pico2.uf2",
       "source_commit": "adc4d24777bca21817cf95d092511090ca76ff36",
-      "built_at": "2026-11-30T16:27:32Z",
-      "sha256": "1107b41fc237b8bd264347f8bc532fa68bc051234a9838eae30f21872cbe357a",
+      "built_at": "2026-12-07T16:34:09Z",
+      "sha256": "d44e63ff0e11d00ffc47ef0ae8c551078191de024a539b4da29484b2e1f07166",
       "hardware_validated": false
     },
     "pico2w": {
       "path": "TestBuilds/Pico2w/firmware_pico2_w.uf2",
       "source_commit": "adc4d24777bca21817cf95d092511090ca76ff36",
-      "built_at": "2026-11-30T16:26:38Z",
-      "sha256": "ecd84234883ec5f82e3c4e160aed8a84319468c61f2e6f9fdcf7180ae6d1f5cd",
+      "built_at": "2026-12-07T16:52:56Z",
+      "sha256": "4151e0ebdd3a5a2f3f4ece01463190dfbfd1aab36a658e297fca91adc39b3bcc",
       "hardware_validated": false
     },
     "esp32-s3": {
       "path": "TestBuilds/ESP32S3/firmware_esp32s3.bin",
       "source_commit": "bafa3c5aac7fa9a83bafdfa9f7c53f997292c0f4",
-      "built_at": "2026-11-30T16:28:36Z",
-      "sha256": "67f07e66a2bfd8f01e8e328457c4b5a22c3671db0118222ab2bc4befc97cbcee",
+      "built_at": "2026-12-07T16:35:42Z",
+      "sha256": "f93c5fff805dafecdada7f2d7005d508fd56191c24aeccb25eaa313fb7bf4d5a",
       "hardware_validated": false
     }
   }
