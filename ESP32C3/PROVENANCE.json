@@ -1,0 +1,11 @@
+{
+  "channel": "TEST_ONLY",
+  "hardware_validated": false,
+  "workflow_run": 49095976736,
+  "artifact_id": 16668976776,
+  "archive_sha256": "207daaff5d4ef8940deaf5f711f3016c79d424dcc6937022653dd1b81a5dc706",
+  "distribution_commit": "9702589784480603715ddf7d3a4cf571a6b08c11",
+  "firmware_source_commit": "412b1099add6ea06bdfbf396974379d33069520a",
+  "micropython_commit": "a129b2fba1a3348088c94d0462eef16d20874dea",
+  "firmware_sha256": "ba2cf2d17a46be9e0fb83cee79ef478830a932743d8eeba1fb4aa00efdc215d4"
+}
