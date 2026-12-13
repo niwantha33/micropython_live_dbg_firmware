@@ -1,10 +1,10 @@
 source_commit: adc4d24777bca21817cf95d092511090ca76ff36
 source_branch: fix/pico-frozen-rta-integration-candidate
-workflow_commit: 6c1e646cfc0715a219e1e726798ddbc999a9efab
+workflow_commit: b26722b5b7ee0e6be2dd760e5b5eec490a786ecc
 micropython_commit: a129b2fba1a3348088c94d0462eef16d20874dea
 board: RPI_PICO_W
-built_at: 2026-11-23T15:39:10Z
-sha256: fc0627ff5cd93cab9afdcbcf609234c7b9b301c9f3cc92327ea338d2e9370d14
+built_at: 2026-12-07T16:53:17Z
+sha256: 477e122cbf0786b9aad2a2299f609ebf9f21bf87985335d2af69ff1c139e4b25
 rta_api: dbg.rta_on,dbg.rta_off,dbg.rta_names_on
 rta_names_frame: 0x07-opt-in-crc16
 transport: PICO_CDC0=REPL_UPLOAD,PICO_CDC1=DEBUGGER

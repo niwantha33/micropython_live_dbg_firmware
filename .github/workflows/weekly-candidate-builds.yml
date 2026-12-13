@@ -1,10 +1,10 @@
-name: Monday-only staged Pico and ESP32-S3 firmware
+name: Monday-only staged Pico, ESP32-S3 and ESP32-C3 firmware
 
 # Build and validate in this distribution repository; only the scheduled Monday
 # event is permitted to publish TEST candidates into TestBuilds/.
 # Stable release assets and stable board directories are never overwritten.
 # Source commits are immutable/pinned; no branch-tip build drift.
-# The C3 port is excluded until its fixed USB Serial/JTAG transport is built.
+# C3 uses the pinned native USB Serial/JTAG shared-serial candidate, never S3 firmware.
 on:
   schedule:
     - cron: '53 4 * * 1' # Mondays 04:53 UTC; after stable Pico builds
@@ -363,11 +363,124 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  c3-candidate:
+    name: Build ESP32-C3 shared serial debugger (TEST ONLY)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout pinned C3 candidate source
+        uses: actions/checkout@v4
+        with:
+          repository: niwantha33/micropython_live_debugger
+          ref: 412b1099add6ea06bdfbf396974379d33069520a
+          persist-credentials: false
+
+      - name: Clone exact upstream and install native debugger
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "412b1099add6ea06bdfbf396974379d33069520a"
+          test "$(tr -d '[:space:]' < firmware/MICROPYTHON_REF)" = "a129b2fba1a3348088c94d0462eef16d20874dea"
+          git clone https://github.com/micropython/micropython.git micropython
+          git -C micropython checkout --detach "a129b2fba1a3348088c94d0462eef16d20874dea"
+          git -C micropython submodule update --init --recursive
+          make -C micropython/mpy-cross
+          python3 -m unittest discover -s esp32/tests -p 'test_serial_mux*.py' -v
+          export MPY_DIR="$GITHUB_WORKSPACE/micropython"
+          for p in firmware/patches/0*.sh; do bash "$p"; done
+          python3 esp32/serial_mux/install_port.py micropython --target esp32c3
+          python3 esp32/serial_mux/install_debugger.py micropython --target esp32c3
+          python3 esp32/serial_mux/install_c3_candidate_boot.py micropython
+
+      - name: Compile C3 candidate with pinned ESP-IDF
+        uses: espressif/esp-idf-ci-action@v1
+        with:
+          esp_idf_version: v5.5.5
+          target: esp32c3
+          path: micropython/ports/esp32
+          command: make BOARD=ESP32_GENERIC_C3 FROZEN_MANIFEST="$PWD/boards/ESP32_GENERIC_C3/manifest_debugger.py" submodules && make BOARD=ESP32_GENERIC_C3 FROZEN_MANIFEST="$PWD/boards/ESP32_GENERIC_C3/manifest_debugger.py" -j4
+
+      - name: Verify C3 configuration and compiled native API
+        run: |
+          set -euo pipefail
+          BUILD="micropython/ports/esp32/build-ESP32_GENERIC_C3"
+          for setting in CONFIG_ESPTOOLPY_FLASHFREQ_40M CONFIG_ESP_CONSOLE_NONE CONFIG_ESP_CONSOLE_SECONDARY_NONE CONFIG_ESPTOOLPY_FLASHMODE_DIO CONFIG_ESPTOOLPY_FLASHSIZE_4MB; do
+            grep -Fx "${setting}=y" "$BUILD/sdkconfig"
+          done
+          if grep -Eq '^CONFIG_ESP_CONSOLE_(USB_SERIAL_JTAG|SECONDARY_USB_SERIAL_JTAG|USB_SERIAL_JTAG_ENABLED)=y$' "$BUILD/sdkconfig"; then
+            echo "Unexpected IDF USB console enabled in C3 MUX candidate"; exit 1
+          fi
+          test -s "$BUILD/flasher_args.json"
+          readelf -sW "$BUILD/micropython.elf" > symbols.txt
+          for sym in mps_serial_mux_module mps_mux_port_service mps_mux_encode mp_module_dbg mps_mux_dbg_abort; do
+            grep -E "[[:space:]]$sym$" symbols.txt
+          done
+          awk '$NF=="dbg_ring" && $3==16384 {ok=1} END {exit !ok}' symbols.txt
+          strings -a "$BUILD/micropython.elf" > strings.txt
+          for name in mpy_studio_mux_start.py mpy_studio_mux_debug.py mpy_studio_trace_pump.py; do grep -Fq "$name" strings.txt; done
+
+      - name: Stage C3 merged image and recovery information
+        run: |
+          set -euo pipefail
+          BUILD="micropython/ports/esp32/build-ESP32_GENERIC_C3"
+          OUT="out/ESP32C3"
+          mkdir -p "$OUT/bootloader" "$OUT/partition_table"
+          cp "$BUILD/firmware.bin" "$OUT/firmware_esp32c3-serial-debugger.bin"
+          python3 - "$OUT/firmware_esp32c3-serial-debugger.bin" <<'PY'
+          from pathlib import Path
+          import sys
+          image = Path(sys.argv[1])
+          with image.open("rb") as stream:
+              header = stream.read(24)
+          # The merged C3 image starts at offset zero with the C3 bootloader.
+          if len(header) != 24 or header[0] != 0xe9 or int.from_bytes(header[12:14], "little") != 5:
+              raise SystemExit("Expected an ESP32-C3 image header at offset zero")
+          if not 0 < image.stat().st_size <= 4 * 1024 * 1024:
+              raise SystemExit("Merged image exceeds the configured C3 flash size")
+          PY
+          cp "$BUILD/sdkconfig" "$BUILD/flasher_args.json" "$OUT/"
+          cp "$BUILD/bootloader/bootloader.bin" "$OUT/bootloader/"
+          cp "$BUILD/partition_table/partition-table.bin" "$OUT/partition_table/"
+          cp "$BUILD/micropython.bin" "$OUT/"
+          cp esp32/SERIAL_MUX_DEBUGGER.md "$OUT/TESTING.md"
+          {
+            echo "source_commit: $(git rev-parse HEAD)"
+            echo "micropython_commit: $(git -C micropython rev-parse HEAD)"
+            echo "workflow_commit: $GITHUB_SHA"
+            echo "esp_idf: v5.5.5"
+            echo "board: ESP32_GENERIC_C3"
+            echo "physical_transport: usb-serial-jtag"
+            echo "flash_frequency: 40m"
+            echo "flash_mode: dio"
+            echo "flash_size: 4MB"
+            echo "user_startup: enabled"
+            echo "serial_wire_revision: 1"
+            echo "serial_credit_revision: 2"
+            echo "pump_protocol: 5"
+            echo "rta_ring_capacity: 16383"
+            echo "debug_stream_channel: 2"
+            echo "transport_completion: UNVERIFIED"
+            echo "qualification: UNVALIDATED_SHARED_SERIAL_DEBUGGER"
+            echo "built_at: $(date -u +%FT%TZ)"
+            echo "sha256: $(sha256sum "$OUT/firmware_esp32c3-serial-debugger.bin" | cut -d' ' -f1)"
+          } > "$OUT/VERSION.txt"
+          (
+            cd "$OUT"
+            sha256sum firmware_esp32c3-serial-debugger.bin sdkconfig flasher_args.json bootloader/bootloader.bin partition_table/partition-table.bin micropython.bin TESTING.md VERSION.txt > SHA256SUMS
+            sha256sum -c SHA256SUMS
+          )
+
+      - name: Upload C3 test candidate
+        uses: actions/upload-artifact@v4
+        with:
+          name: weekly-candidate-esp32c3-UNVALIDATED
+          path: out/
+          if-no-files-found: error
+          retention-days: 14
+
   publish-test-downloads:
     name: Update GitHub TestBuilds downloads
-    needs: [frozen-pico, s3-candidate]
+    needs: [frozen-pico, s3-candidate, c3-candidate]
     # Manual/push CI is build-only. Never replace public downloads on those events.
-    if: ${{ github.event_name == 'schedule' && needs.frozen-pico.result == 'success' && needs.s3-candidate.result == 'success' }}
+    if: ${{ github.event_name == 'schedule' && needs.frozen-pico.result == 'success' && needs.s3-candidate.result == 'success' && needs.c3-candidate.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -377,7 +490,7 @@ jobs:
         with:
           ref: main
 
-      - name: Download all five verified candidate artifacts
+      - name: Download all six verified candidate artifacts
         uses: actions/download-artifact@v4
         with:
           pattern: weekly-candidate-*
@@ -421,9 +534,23 @@ jobs:
           sha="$(sha256sum staged/ESP32S3/firmware_esp32s3.bin | cut -d' ' -f1)"
           grep -Fxq "sha256: $sha" staged/ESP32S3/VERSION.txt
 
+          C3=staged/ESP32C3
+          for file in firmware_esp32c3-serial-debugger.bin VERSION.txt SHA256SUMS sdkconfig flasher_args.json bootloader/bootloader.bin partition_table/partition-table.bin micropython.bin TESTING.md; do
+            test -s "$C3/$file"
+          done
+          grep -Fxq 'board: ESP32_GENERIC_C3' "$C3/VERSION.txt"
+          grep -Fxq 'source_commit: 412b1099add6ea06bdfbf396974379d33069520a' "$C3/VERSION.txt"
+          grep -Fxq 'micropython_commit: a129b2fba1a3348088c94d0462eef16d20874dea' "$C3/VERSION.txt"
+          for entry in 'physical_transport: usb-serial-jtag' 'flash_frequency: 40m' 'flash_mode: dio' 'flash_size: 4MB' 'user_startup: enabled' 'serial_credit_revision: 2' 'pump_protocol: 5' 'qualification: UNVALIDATED_SHARED_SERIAL_DEBUGGER'; do
+            grep -Fxq "$entry" "$C3/VERSION.txt"
+          done
+          sha="$(sha256sum "$C3/firmware_esp32c3-serial-debugger.bin" | cut -d' ' -f1)"
+          grep -Fxq "sha256: $sha" "$C3/VERSION.txt"
+          (cd "$C3"; sha256sum -c SHA256SUMS)
+
           # Replace ONLY experimental TestBuilds. Never overwrite stable
           # Pico/, Pico2w/, ESP32S3/ or any approved VERSION.txt.
-          for board in Pico Picow Pico2 Pico2w ESP32S3; do
+          for board in Pico Picow Pico2 Pico2w ESP32S3 ESP32C3; do
             mkdir -p "TestBuilds/$board"
             cp -a "staged/$board/." "TestBuilds/$board/"
           done
@@ -438,6 +565,7 @@ jobs:
               "pico2": ("Pico2", "firmware_pico2.uf2"),
               "pico2w": ("Pico2w", "firmware_pico2_w.uf2"),
               "esp32-s3": ("ESP32S3", "firmware_esp32s3.bin"),
+              "esp32-c3": ("ESP32C3", "firmware_esp32c3-serial-debugger.bin"),
           }
           root = Path("TestBuilds")
           boards = {}
@@ -471,7 +599,7 @@ jobs:
             echo "TestBuilds already matches latest verified artifacts."
             exit 0
           fi
-          git commit -m "testfirmware: refresh five experimental board downloads"
+          git commit -m "testfirmware: refresh six experimental board downloads"
           git pull --rebase origin main
           git push origin HEAD:main
           echo "### Latest TEST firmware is in [TestBuilds](https://github.com/niwantha33/micropython_live_dbg_firmware/tree/main/TestBuilds)." >> "$GITHUB_STEP_SUMMARY"
