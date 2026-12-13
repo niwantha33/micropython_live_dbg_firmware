@@ -1,0 +1,1 @@
+2dcf6b4a9d063a479e5a833b9831ea689d4ce81ac960395eaba2f741ca251da2  micropython-studio-esp32s3-debugger-v2.6.0-preview.bin
