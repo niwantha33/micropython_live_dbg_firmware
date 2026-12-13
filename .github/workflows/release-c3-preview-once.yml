@@ -1,0 +1,109 @@
+name: REG-03B — pinned ESP32-C3 preview
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/release-c3-preview-once.yml'
+      - 'scripts/c3_preview.py'
+      - 'scripts/test_c3_preview.py'
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: 'Enter PUBLISH-C3-TEST-ONLY to publish the pinned preview'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: c3-v280-preview
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test preview validator
+        run: python3 -m unittest discover -s scripts -p 'test_c3_preview.py' -v
+      - name: Verify pinned artifact provenance and stage assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "niwantha33/micropython_live_dbg_firmware"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/49095976736" > run.json
+          jq -e '.head_sha == "9702589784480603715ddf7d3a4cf571a6b08c11" and .conclusion == "success" and .event == "push" and .head_branch == "main" and .workflow_id == 378281983' run.json
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16668976776" > artifact.json
+          jq -e '.name == "weekly-candidate-esp32c3-UNVALIDATED" and .expired == false and .digest == "sha256:207daaff5d4ef8940deaf5f711f3016c79d424dcc6937022653dd1b81a5dc706" and .workflow_run.id == 49095976736 and .workflow_run.head_sha == "9702589784480603715ddf7d3a4cf571a6b08c11"' artifact.json
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16668976776/zip" > candidate.zip
+          python3 scripts/c3_preview.py candidate.zip preview
+          (cd preview; sha256sum -c SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: c3-preview-verified-assets
+          path: preview/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    needs: validate
+    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner && inputs.confirmation == 'PUBLISH-C3-TEST-ONLY' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: c3-preview-verified-assets
+          path: validated
+      - name: Reverify pinned archive and build exact release assets
+        run: |
+          set -euo pipefail
+          python3 scripts/c3_preview.py validated/ESP32C3-preview-bundle.zip preview
+          (cd preview; sha256sum -c SHA256SUMS.txt)
+          diff -r validated preview
+      - name: Create immutable test-only prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG=v2.8.0-esp32c3-preview
+          test "$GITHUB_REPOSITORY" = "niwantha33/micropython_live_dbg_firmware"
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name' > release-tags.txt
+          gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$TAG" --jq '.[].ref' > git-tags.txt
+          if grep -Fxq "$TAG" release-tags.txt || grep -Fxq "refs/tags/$TAG" git-tags.txt; then
+            echo "Existing release or tag: refusing to overwrite"; exit 1
+          fi
+          cat > notes.md <<'NOTES'
+          **Experimental firmware — TEST ONLY. No production approval.**
+
+          ESP32_GENERIC_C3, 4 MB, native USB Serial/JTAG shared REPL/debugger, credit revision 2.
+          The exact distribution CI run 49095976736 and artifact 16668976776 are pinned.
+          See PROVENANCE.json, VERSION.txt and SHA256SUMS.txt.
+          Read ESP32C3-READ-ME-FIRST.md and retain the complete bundle before manual flashing.
+          Prior board observations are not tied to this exact binary hash; full physical qualification is pending.
+          This prerelease does not replace the stable Pico W release, existing S3 preview or weekly TestBuilds.
+          NOTES
+          gh release create "$TAG" preview/* --repo "$GITHUB_REPOSITORY" --target 9702589784480603715ddf7d3a4cf571a6b08c11 --title "v2.8.0 ESP32-C3 shared serial preview (TEST ONLY)" --notes-file notes.md --draft --prerelease --latest=false
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\" and .draft == true and .prerelease == true) | .id" > draft-id.txt
+          RELEASE_ID="$(cat draft-id.txt)"
+          [[ "$RELEASE_ID" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?per_page=100" > assets.json
+          jq -e 'length == 6' assets.json
+          mkdir readback
+          for file in preview/*; do
+            name="$(basename "$file")"
+            id="$(jq -er --arg name "$name" '.[] | select(.name == $name and .state == "uploaded") | .id' assets.json)"
+            [[ "$id" =~ ^[0-9]+$ ]]
+            gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$id" > "readback/$name"
+          done
+          diff -r preview readback
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease --latest=false
