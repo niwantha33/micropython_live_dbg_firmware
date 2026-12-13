@@ -93,6 +93,17 @@ jobs:
           This prerelease does not replace the stable Pico W release, existing S3 preview or weekly TestBuilds.
           NOTES
           gh release create "$TAG" preview/* --repo "$GITHUB_REPOSITORY" --target 9702589784480603715ddf7d3a4cf571a6b08c11 --title "v2.8.0 ESP32-C3 shared serial preview (TEST ONLY)" --notes-file notes.md --draft --prerelease --latest=false
-          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir readback
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\" and .draft == true and .prerelease == true) | .id" > draft-id.txt
+          RELEASE_ID="$(cat draft-id.txt)"
+          [[ "$RELEASE_ID" =~ ^[0-9]+$ ]]
+          gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID/assets?per_page=100" > assets.json
+          jq -e 'length == 6' assets.json
+          mkdir readback
+          for file in preview/*; do
+            name="$(basename "$file")"
+            id="$(jq -er --arg name "$name" '.[] | select(.name == $name and .state == "uploaded") | .id' assets.json)"
+            [[ "$id" =~ ^[0-9]+$ ]]
+            gh api -H 'Accept: application/octet-stream' "repos/$GITHUB_REPOSITORY/releases/assets/$id" > "readback/$name"
+          done
           diff -r preview readback
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease --latest=false
