@@ -48,6 +48,23 @@ The stable source pin is separate and is not advanced by candidate builds.
 The ESP32-C3 candidate retains its independently pinned shared-serial source
 and separate native transport qualification.
 
+## Board folder inventory — 13 December 2026
+
+These root folders contain preserved board-specific images and evidence. A test
+checkpoint is not an approval for automatic flashing or production.
+
+| Board folder | Preserved debugger image | Evidence |
+| --- | --- | --- |
+| [Picow](Picow/) | [v2.6.0](Picow/v2.6.0/) | Hardware-tested published release |
+| [Pico2w](Pico2w/) | [QA-04 candidate](Pico2w/QA-04-20261211/) | 32/32 reported physical checks; exact flashed hash not recorded |
+| [ESP32S3](ESP32S3/) | [v2.6.0 preview](ESP32S3/v2.6.0-preview/) | Historical preview; newer Octal QA-08 image not yet archived |
+| [ESP32C3](ESP32C3/) | Pinned shared-serial image | TEST ONLY; physical debugger qualification incomplete |
+| [Pico](Pico/) / [Pico2](Pico2/) | Existing legacy files | No exact current hardware-qualified debugger image established |
+| [ESP32S2](ESP32S2/) | None | Unsupported |
+
+Preserve legacy files, immutable release tags, and the separate weekly
+TestBuilds manifest. Do not substitute CI-only builds for tested images.
+
 ## Releases
 
 | Board | Firmware | Status |
@@ -67,10 +84,7 @@ Other Pico frozen-debugger images still need their own hardware checks.
 **ESP32-C3 has no approved debugger release.** Its native USB shared-serial
 candidate is TEST ONLY. Weekly downloads become available after a successful
 scheduled six-board publication lists `esp32-c3` in
-[TestBuilds/LATEST.json](TestBuilds/LATEST.json). A separate pinned preview may
-be created using the REG-03B workflow; check the repository Releases page for
-actual availability. Until a preview or weekly candidate has been published,
-do not treat a source-repository CI artifact as a distributed release. ESP32-S2 remains
+[TestBuilds/LATEST.json](TestBuilds/LATEST.json). A pinned TEST ONLY preview is already available in [ESP32C3](ESP32C3/). It is not an approved release. The separate REG-03B prerelease and weekly publication policies remain unchanged. ESP32-S2 remains
 unavailable. Do not use an S3 image on a C3.
 
 Previously published files remain in the legacy board folders; they are not necessarily the newest debugger images.

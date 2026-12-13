@@ -1,0 +1,1 @@
+f60599ccbb1e5ede74a87349b21e10a013d80e7b869aa1ee3072b7cdfa072630  micropython-studio-picow-debugger-v2.6.0.uf2
