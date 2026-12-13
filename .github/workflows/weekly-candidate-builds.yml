@@ -530,6 +530,18 @@ jobs:
           OUT="out/ESP32C3"
           mkdir -p "$OUT/bootloader" "$OUT/partition_table"
           cp "$BUILD/firmware.bin" "$OUT/firmware_esp32c3-serial-debugger.bin"
+          python3 - "$OUT/firmware_esp32c3-serial-debugger.bin" <<'PY'
+          from pathlib import Path
+          import sys
+          image = Path(sys.argv[1])
+          with image.open("rb") as stream:
+              header = stream.read(24)
+          # The merged C3 image starts at offset zero with the C3 bootloader.
+          if len(header) != 24 or header[0] != 0xe9 or int.from_bytes(header[12:14], "little") != 5:
+              raise SystemExit("Expected an ESP32-C3 image header at offset zero")
+          if not 0 < image.stat().st_size <= 4 * 1024 * 1024:
+              raise SystemExit("Merged image exceeds the configured C3 flash size")
+          PY
           cp "$BUILD/sdkconfig" "$BUILD/flasher_args.json" "$OUT/"
           cp "$BUILD/bootloader/bootloader.bin" "$OUT/bootloader/"
           cp "$BUILD/partition_table/partition-table.bin" "$OUT/partition_table/"
