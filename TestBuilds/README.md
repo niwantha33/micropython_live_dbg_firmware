@@ -15,6 +15,8 @@ These files are **Monday-only published, pinned-source candidates**; a CI build 
 
 Pico: match the exact board and back up user files before entering BOOTSEL. ESP32-S3: use Serial/JTAG for REPL/upload and native USB for debugger. Read the preview flashing instructions before installation. ESP32-C3 has **no approved debugger release**.
 
+Normal serial compatibility is separate from native debugger qualification. Check `LATEST.json` and each `VERSION.txt` for the actual published revision; successful PR builds are not published downloads.
+
 ## ESP32-C3 candidate availability and manual testing
 
 The C3 uses the native USB Serial/JTAG shared transport, not the ESP32-S3 dual-USB firmware. The first successful Monday publication will add `esp32-c3` to [LATEST.json](LATEST.json) and populate `TestBuilds/ESP32C3/`. If that entry is missing, distribution is not yet available. Do not guess a binary URL or substitute an image from another board.
