@@ -1,0 +1,54 @@
+name: Stage pinned ESP32-C3 TEST ONLY folder
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/stage-c3-test-folder.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: stage-c3-test-folder
+  cancel-in-progress: false
+jobs:
+  stage:
+    if: ${{ github.repository == 'niwantha33/micropython_live_dbg_firmware' && github.ref == 'refs/heads/main' && github.actor == github.repository_owner && github.triggering_actor == github.repository_owner }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Validate exact pinned test candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -s scripts -p 'test_c3_preview.py' -v
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/49095976736" > "$RUNNER_TEMP/run.json"
+          jq -e '.head_sha == "9702589784480603715ddf7d3a4cf571a6b08c11" and .conclusion == "success" and .event == "push" and .head_branch == "main" and .workflow_id == 378281983' "$RUNNER_TEMP/run.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16668976776" > "$RUNNER_TEMP/artifact.json"
+          jq -e '.name == "weekly-candidate-esp32c3-UNVALIDATED" and .expired == false and .digest == "sha256:207daaff5d4ef8940deaf5f711f3016c79d424dcc6937022653dd1b81a5dc706" and .workflow_run.id == 49095976736 and .workflow_run.head_sha == "9702589784480603715ddf7d3a4cf571a6b08c11"' "$RUNNER_TEMP/artifact.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16668976776/zip" > "$RUNNER_TEMP/candidate.zip"
+          python3 scripts/c3_preview.py "$RUNNER_TEMP/candidate.zip" "$RUNNER_TEMP/preview"
+          (cd "$RUNNER_TEMP/preview"; sha256sum -c SHA256SUMS.txt)
+          echo 'ba2cf2d17a46be9e0fb83cee79ef478830a932743d8eeba1fb4aa00efdc215d4  firmware_esp32c3-serial-debugger.bin' | (cd "$RUNNER_TEMP/preview"; sha256sum -c -)
+      - name: Commit exact test-only binary and provenance to ESP32C3
+        run: |
+          set -euo pipefail
+          for file in firmware_esp32c3-serial-debugger.bin VERSION.txt SHA256SUMS.txt ESP32C3-preview-bundle.zip ESP32C3-READ-ME-FIRST.md PROVENANCE.json; do
+            test -s "$RUNNER_TEMP/preview/$file"
+            cp "$RUNNER_TEMP/preview/$file" "ESP32C3/$file"
+          done
+          (cd ESP32C3; sha256sum -c SHA256SUMS.txt)
+          cp ESP32C3/ESP32C3-READ-ME-FIRST.md ESP32C3/README.md
+          git config user.name firmware-bot
+          git config user.email bot@niwantha33.local
+          git add ESP32C3/firmware_esp32c3-serial-debugger.bin ESP32C3/VERSION.txt ESP32C3/SHA256SUMS.txt ESP32C3/ESP32C3-preview-bundle.zip ESP32C3/ESP32C3-READ-ME-FIRST.md ESP32C3/PROVENANCE.json ESP32C3/README.md
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "testfirmware(c3): stage exact pinned TEST ONLY candidate"
+          git push origin HEAD:main
