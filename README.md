@@ -15,8 +15,12 @@ images or build artifacts as approved releases.
 - **Monday 04:53 UTC:** Build four integrated frozen Pico/RTA test candidates
   plus ESP32-S3 and ESP32-C3 from *pinned source commit SHAs*. Verify each build, board and
   checksum; publish all six to `TestBuilds/` only when every job succeeds.
-- A manual run, pull request or workflow-file push is **build-only**: it cannot
-  publish or replace firmware downloads.
+- A manual run, pull request or workflow-file push of the weekly candidate
+  workflow is **build-only**: it cannot publish or replace firmware downloads.
+- REG-03B is a separately reviewed, one-time C3 TEST ONLY prerelease exception.
+  Its manual workflow requires explicit repository-owner confirmation on main,
+  verifies one immutable distribution CI artifact, and refuses existing tags.
+  It never changes the approved releases or the weekly TestBuilds manifest.
 - The historical v2.6.0 Pico W release and ESP32-S3 preview release are
   immutable. They never point to `TestBuilds` or track a moving branch.
 - When tests fail, preserve all existing published files and the previous
@@ -61,10 +65,12 @@ ESP32-S3 requires **two USB connections**: Serial/JTAG for REPL/upload and nativ
 
 Other Pico frozen-debugger images still need their own hardware checks.
 **ESP32-C3 has no approved debugger release.** Its native USB shared-serial
-candidate is TEST ONLY and is available from this distribution only after a
-successful scheduled six-board publication lists `esp32-c3` in
-[TestBuilds/LATEST.json](TestBuilds/LATEST.json). Until then, do not treat a
-source-repository CI artifact as a distributed release. ESP32-S2 remains
+candidate is TEST ONLY. Weekly downloads become available after a successful
+scheduled six-board publication lists `esp32-c3` in
+[TestBuilds/LATEST.json](TestBuilds/LATEST.json). A separate pinned preview may
+be created using the REG-03B workflow; check the repository Releases page for
+actual availability. Until a preview or weekly candidate has been published,
+do not treat a source-repository CI artifact as a distributed release. ESP32-S2 remains
 unavailable. Do not use an S3 image on a C3.
 
 Previously published files remain in the legacy board folders; they are not necessarily the newest debugger images.
